@@ -6,7 +6,7 @@ def simulate(seed, vb=9.0, gap0=1e9, gdec=0, gmin=1e9, jump_p=.35, pd0=.55, minw
     for i in range(N):
         a=2*math.pi*i/N+rg.uniform(-.2,.2); r=rg.uniform(5.6,7.4); P.append([r*math.cos(a),r*math.sin(a)]); V.append([0.0,0.0])
     Z=[0.0]*N; VZ=[0.0]*N; out=[False]*N
-    wb=[.6+1.2*rg.random() for _ in range(N)]; ag=[min(.98,(.6+.4*rg.random())*1.25) for _ in range(N)]
+    wb=[.6+1.2*rg.random() for _ in range(N)]; ag=[.4+.35*rg.random() for _ in range(N)]
     st=['idle']*N; stt=[0.0]*N; tgt=[None]*N; dn=[rg.uniform(.6,1.6) for _ in range(N)]
     wt=[[0.0,0.0] for _ in range(N)]; wn=[0.0]*N
     dec={}; boulders=[]; bid=0; nextsp=0.0
@@ -63,6 +63,10 @@ def simulate(seed, vb=9.0, gap0=1e9, gdec=0, gmin=1e9, jump_p=.35, pd0=.55, minw
                     if t>=stt[i]: st[i]='idle'
                 else:
                     ax=(wt[i][0]-x)*1.6-V[i][0]*1.2; ay=(wt[i][1]-y)*1.6-V[i][1]*1.2
+                    for j in alive:
+                        if j!=i:
+                            dx_,dy_=x-P[j][0],y-P[j][1]; d_=math.hypot(dx_,dy_)+1e-6
+                            if d_<5.5: ax+=dx_/d_*(5.5-d_)*3.5; ay+=dy_/d_*(5.5-d_)*3.5
                     if t>=dn[i]:
                         dn[i]=t+rg.uniform(.5,1.3)
                         if rg.random()<ag[i]:
