@@ -91,7 +91,7 @@ def build():
     atk = sim['lastatk']; ev = []
     for i, fe in sorted(ex.items(), key=lambda kv: kv[1]):
         a = atk.get(i); fa = a[0] if a and fe-a[0] <= 60 else fe-10
-        ev.append(dict(v=i, a=fa-4, b=fa+16, fe=fe))
+        ev.append(dict(v=i, a=fa-3, b=fa+10, fe=fe))
     merged = []
     for e in ev:
         if merged and e['a'] <= merged[-1]['b']+6: merged[-1]['b'] = e['b']; merged[-1]['v'] = e['v']
@@ -100,7 +100,7 @@ def build():
         w = 0.0
         for e in merged:
             if e['a']-5 <= s <= e['b']+5: w = max(w, min(1.0, (s-(e['a']-5))/5.0, ((e['b']+5)-s)/5.0))
-        return 1.0-.6*sm(w)
+        return 1.0-.5*sm(w)
     ENDS = min(SEND, wf+62)
     S = []; s = 1.0
     while s <= ENDS: S.append(s); s += speed(s)
@@ -362,7 +362,7 @@ def build():
     sm_p = None; Ps = []; Qs = []
     for o in range(1, OUT+1):
         wgt = weights[o-1]; v = vict[o-1]; x, y, z, *_ = samp(v, S[o-1])
-        tgtP = Vector((x+1.3, y-6.2, z+2.0+1.0)); tgtT = Vector((x, y, z+1.1))
+        tgtP = Vector((x+2.2, y-5.0, z+5.4)); tgtT = Vector((x, y, z+.9))
         if sm_p is None: sm_p = tgtP.copy()
         sm_p = sm_p.lerp(tgtP, .4); Pc = sm_p
         P = WIDE_P.lerp(Pc, wgt); d = (tgtT-Pc).normalized(); Qc = d.to_track_quat('-Z', 'Y'); Q = WIDE_Q.slerp(Qc, wgt)
