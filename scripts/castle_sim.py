@@ -53,25 +53,25 @@ def simulate(seed, vb=9.0, gap0=1e9, gdec=0, gmin=1e9, jump_p=.35, pd0=.55, minw
                     j=tgt[i]
                     if j is None or out[j] or t>=stt[i]: st[i]='cool'; stt[i]=t+.5
                     else:
-                        ux,uy=P[j][0]-x,P[j][1]-y; d=math.hypot(ux,uy)+1e-6; ax=ux/d*26; ay=uy/d*26
+                        ux,uy=P[j][0]-x,P[j][1]-y; d=math.hypot(ux,uy)+1e-6; ax=ux/d*38; ay=uy/d*38
                 elif s=='chase':
                     j=tgt[i]
                     if j is None or out[j] or t>=stt[i]: st[i]='idle'
                     else:
                         ux,uy=P[j][0]-x,P[j][1]-y; d=math.hypot(ux,uy)+1e-6
-                        if d<3.2: st[i]='windup'; stt[i]=t+.35
-                        else: ax=ux/d*17-V[i][0]*.8; ay=uy/d*17-V[i][1]*.8
+                        if d<3.2: st[i]='windup'; stt[i]=t+.28
+                        else: ax=ux/d*26-V[i][0]*.8; ay=uy/d*26-V[i][1]*.8
                 elif s=='cool':
                     ax=-V[i][0]*3; ay=-V[i][1]*3
                     if t>=stt[i]: st[i]='idle'
                 else:
-                    ax=(wt[i][0]-x)*1.6-V[i][0]*1.2; ay=(wt[i][1]-y)*1.6-V[i][1]*1.2
+                    ax=(wt[i][0]-x)*2.6-V[i][0]*1.4; ay=(wt[i][1]-y)*2.6-V[i][1]*1.4
                     for j in alive:
                         if j!=i:
                             dx_,dy_=x-P[j][0],y-P[j][1]; d_=math.hypot(dx_,dy_)+1e-6
                             if d_<5.5: ax+=dx_/d_*(5.5-d_)*3.5; ay+=dy_/d_*(5.5-d_)*3.5
                     if t>=dn[i]:
-                        dn[i]=t+rg.uniform(.5,1.3)
+                        dn[i]=t+rg.uniform(.35,.9)
                         if rg.random()<ag[i]:
                             c=[(-math.hypot(P[j][0]-x,P[j][1]-y)+rg.uniform(0,2.5),j) for j in alive if j!=i and math.hypot(P[j][0]-x,P[j][1]-y)<14]
                             if c: c.sort(reverse=True); tgt[i]=c[0][1]; st[i]='chase'; stt[i]=t+1.8
@@ -111,7 +111,7 @@ def simulate(seed, vb=9.0, gap0=1e9, gdec=0, gmin=1e9, jump_p=.35, pd0=.55, minw
                 air=Z[i]>0.001
                 dmp=.9 if not air else 3.0
                 V[i][0]*=1-dmp*dt; V[i][1]*=1-dmp*dt
-                sp=math.hypot(*V[i]); cap=12.0 if st[i]=='lunge' else (15.0 if t<hot[i] else 8.0)
+                sp=math.hypot(*V[i]); cap=17.0 if st[i]=='lunge' else (19.0 if t<hot[i] else 11.5)
                 if sp>cap: V[i][0]*=cap/sp; V[i][1]*=cap/sp
                 P[i][0]+=V[i][0]*dt; P[i][1]+=V[i][1]*dt
                 if air or VZ[i]>0:
@@ -119,9 +119,9 @@ def simulate(seed, vb=9.0, gap0=1e9, gdec=0, gmin=1e9, jump_p=.35, pd0=.55, minw
                     if Z[i]<=0:
                         if VZ[i]<-5: lastland[i]=t
                         Z[i]=0.0; VZ[i]=0.0
-                if win is None and math.hypot(*P[i])>Reff+.15 and Z[i]<=0.001:
+                if win is None and math.hypot(*P[i])>Reff+.15:
                     if sum(1 for q in range(N) if not out[q])>1:
-                        out[i]=True; VZ[i]=.5; exits.append((f,i))
+                        out[i]=True; VZ[i]=min(VZ[i],-1.5); exits.append((f,i))
                 elif win is not None and math.hypot(*P[i])>R-1.2:
                     P[i][0]*=.995; P[i][1]*=.995
             al=[i for i in range(N) if not out[i]]
