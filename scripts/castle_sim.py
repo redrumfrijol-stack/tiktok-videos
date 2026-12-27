@@ -1,6 +1,6 @@
 import math, random
 N=8; FPS=30; R=10.0; RB=1.0; BR=1.5; G=16.0; SUB=6; MAXF=885
-def simulate(seed, vb=9.0, gap0=1e9, gdec=0, gmin=1e9, jump_p=.35, pd0=.55, minwin=0.0, r1=5.0, t1=22.0, agm=1.0, push=11.0):
+def simulate(seed, vb=9.0, gap0=1e9, gdec=0, gmin=1e9, jump_p=.35, pd0=.55, minwin=0.0, r1=5.0, t1=22.0, agm=1.0, push=11.0, shove_p=.5):
     rg=random.Random(seed); dt=1.0/(FPS*SUB)
     P=[];V=[]
     for i in range(N):
@@ -12,16 +12,19 @@ def simulate(seed, vb=9.0, gap0=1e9, gdec=0, gmin=1e9, jump_p=.35, pd0=.55, minw
     dec={}; boulders=[]; bid=0; nextsp=0.0
     def strike(f,t,att,vic,ux,uy,k):
         if t<inv[vic] or out[vic] or out[att]: return
-        inv[vic]=t+.45; hp[vic]-=1; ko=False
+        inv[vic]=t+.45; shove=rg.random()<shove_p; ko=False
         alive_n=sum(1 for q in range(N) if not out[q])
-        if hp[vic]<=0 and alive_n>1:
-            out[vic]=True; V[vic]=[ux*17+rg.uniform(-2,2),uy*17+rg.uniform(-2,2)]; VZ[vic]=rg.uniform(7,10); exits.append((f,vic)); hits.append((f,vic,P[vic][0],P[vic][1],att)); ko=True
+        if not shove: hp[vic]-=1
+        if (not shove) and hp[vic]<=0 and alive_n>1:
+            out[vic]=True; V[vic]=[ux*19+rg.uniform(-2,2),uy*19+rg.uniform(-2,2)]; VZ[vic]=rg.uniform(7,10); exits.append((f,vic)); hits.append((f,vic,P[vic][0],P[vic][1],att)); ko=True
+        elif shove:
+            V[vic][0]+=ux*15.5; V[vic][1]+=uy*15.5; VZ[vic]=4.8; Z[vic]=max(Z[vic],0.02); hot[vic]=t+.7
         else:
-            V[vic][0]+=ux*8.5; V[vic][1]+=uy*8.5; VZ[vic]=3.2; Z[vic]=max(Z[vic],0.02)
-        V[att][0]-=ux*2.5; V[att][1]-=uy*2.5; st[att]='cool'; stt[att]=t+.55
-        lastatk[vic]=(f,att); strikes.append((f,att,vic,P[vic][0],P[vic][1],hp[vic],ko)); bumps.append((f,P[vic][0],P[vic][1],12.0 if ko else 8.0))
+            V[vic][0]+=ux*11; V[vic][1]+=uy*11; VZ[vic]=3.6; Z[vic]=max(Z[vic],0.02); hot[vic]=t+.6
+        V[att][0]-=ux*3.5; V[att][1]-=uy*3.5; st[att]='cool'; stt[att]=t+.55
+        lastatk[vic]=(f,att); strikes.append((f,att,vic,P[vic][0],P[vic][1],hp[vic],ko)); bumps.append((f,P[vic][0],P[vic][1],12.0 if (ko or shove) else 8.0)); acts.append((f,att,vic,'ko' if ko else ('shove' if shove else 'hit')))
     hist=[]; bhist=[]; hits=[]; exits=[]; jumps=[]; bumps=[]; spawns=[]; lunges=[]; scared_h=[]; crumbles=[]
-    lastatk={}; hp=[5]*N; inv=[0.0]*N; strikes=[]; win=None; wf=None; lastland=[-9.0]*N
+    lastatk={}; acts=[]; stl=[]; hot=[0.0]*N; hp=[5]*N; inv=[0.0]*N; strikes=[]; win=None; wf=None; lastland=[-9.0]*N
     reffh=[]
     for f in range(1,MAXF+1):
         t=f/FPS
@@ -108,7 +111,7 @@ def simulate(seed, vb=9.0, gap0=1e9, gdec=0, gmin=1e9, jump_p=.35, pd0=.55, minw
                 air=Z[i]>0.001
                 dmp=.9 if not air else 3.0
                 V[i][0]*=1-dmp*dt; V[i][1]*=1-dmp*dt
-                sp=math.hypot(*V[i]); cap=12.0 if st[i]=='lunge' else 8.0
+                sp=math.hypot(*V[i]); cap=12.0 if st[i]=='lunge' else (15.0 if t<hot[i] else 8.0)
                 if sp>cap: V[i][0]*=cap/sp; V[i][1]*=cap/sp
                 P[i][0]+=V[i][0]*dt; P[i][1]+=V[i][1]*dt
                 if air or VZ[i]>0:
@@ -160,12 +163,16 @@ def simulate(seed, vb=9.0, gap0=1e9, gdec=0, gmin=1e9, jump_p=.35, pd0=.55, minw
             elif t-lastland[i]<.13: sqz[i]=.78
             elif st[i]=='windup': sqz[i]=.84
             elif st[i]=='lunge': sqz[i]=.93
-        hist.append(([ (P[i][0],P[i][1],Z[i]) for i in range(N)],list(out),sqz,list(scared),[(V[i][0],V[i][1]) for i in range(N)]))
+        stl.append(list(st)); hist.append(([ (P[i][0],P[i][1],Z[i]) for i in range(N)],list(out),sqz,list(scared),[(V[i][0],V[i][1]) for i in range(N)]))
         bhist.append([(b['id'],b['px']*b['d']+b['dx']*b['s'],b['py']*b['d']+b['dy']*b['s'],b['dead']) for b in boulders if b['dead'] in (None,)])
         if win is not None and f>=win[1]+95: break
         if win is None and f>=MAXF-40 and False: pass
     if win is None: return None
-    return dict(strikes=strikes,lastatk=lastatk,reff=reffh,hist=hist,bhist=bhist,hits=hits,exits=exits,jumps=jumps,bumps=bumps,spawns=spawns,lunges=lunges,crumbles=crumbles,win=win,boulders=[dict(b) for b in boulders],vb=vb,last=len(hist),seed=seed)
+    kills={}
+    for (f,i) in exits:
+        la=lastatk.get(i)
+        if la and f-la[0]<=80: kills[i]=la[1]
+    return dict(acts=acts,stl=stl,kills=kills,strikes=strikes,lastatk=lastatk,reff=reffh,hist=hist,bhist=bhist,hits=hits,exits=exits,jumps=jumps,bumps=bumps,spawns=spawns,lunges=lunges,crumbles=crumbles,win=win,boulders=[dict(b) for b in boulders],vb=vb,last=len(hist),seed=seed)
 if __name__=="__main__":
     import sys
     lo,hi=int(sys.argv[1]),int(sys.argv[2]); res=[]
