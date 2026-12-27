@@ -4,14 +4,24 @@ def simulate(seed, vb=9.0, gap0=1e9, gdec=0, gmin=1e9, jump_p=.35, pd0=.55, minw
     rg=random.Random(seed); dt=1.0/(FPS*SUB)
     P=[];V=[]
     for i in range(N):
-        a=2*math.pi*i/N+rg.uniform(-.2,.2); r=rg.uniform(3.2,6.2); P.append([r*math.cos(a),r*math.sin(a)]); V.append([0.0,0.0])
+        a=2*math.pi*i/N+rg.uniform(-.2,.2); r=rg.uniform(5.6,7.4); P.append([r*math.cos(a),r*math.sin(a)]); V.append([0.0,0.0])
     Z=[0.0]*N; VZ=[0.0]*N; out=[False]*N
     wb=[.6+1.2*rg.random() for _ in range(N)]; ag=[min(.98,(.6+.4*rg.random())*1.25) for _ in range(N)]
     st=['idle']*N; stt=[0.0]*N; tgt=[None]*N; dn=[rg.uniform(.6,1.6) for _ in range(N)]
     wt=[[0.0,0.0] for _ in range(N)]; wn=[0.0]*N
     dec={}; boulders=[]; bid=0; nextsp=0.0
+    def strike(f,t,att,vic,ux,uy,k):
+        if t<inv[vic] or out[vic] or out[att]: return
+        inv[vic]=t+.45; hp[vic]-=1; ko=False
+        alive_n=sum(1 for q in range(N) if not out[q])
+        if hp[vic]<=0 and alive_n>1:
+            out[vic]=True; V[vic]=[ux*17+rg.uniform(-2,2),uy*17+rg.uniform(-2,2)]; VZ[vic]=rg.uniform(7,10); exits.append((f,vic)); hits.append((f,vic,P[vic][0],P[vic][1],att)); ko=True
+        else:
+            V[vic][0]+=ux*8.5; V[vic][1]+=uy*8.5; VZ[vic]=3.2; Z[vic]=max(Z[vic],0.02)
+        V[att][0]-=ux*2.5; V[att][1]-=uy*2.5; st[att]='cool'; stt[att]=t+.55
+        lastatk[vic]=(f,att); strikes.append((f,att,vic,P[vic][0],P[vic][1],hp[vic],ko)); bumps.append((f,P[vic][0],P[vic][1],12.0 if ko else 8.0))
     hist=[]; bhist=[]; hits=[]; exits=[]; jumps=[]; bumps=[]; spawns=[]; lunges=[]; scared_h=[]; crumbles=[]
-    lastatk={}; win=None; wf=None; lastland=[-9.0]*N
+    lastatk={}; hp=[5]*N; inv=[0.0]*N; strikes=[]; win=None; wf=None; lastland=[-9.0]*N
     reffh=[]
     for f in range(1,MAXF+1):
         t=f/FPS
@@ -30,7 +40,7 @@ def simulate(seed, vb=9.0, gap0=1e9, gdec=0, gmin=1e9, jump_p=.35, pd0=.55, minw
             for i in alive:
                 x,y=P[i]; ax=ay=0.0; r=math.hypot(x,y); s=st[i]
                 if t>=wn[i]:
-                    rr=3.6*math.sqrt(rg.random()); aa=rg.uniform(0,6.283); wt[i]=[rr*math.cos(aa),rr*math.sin(aa)]; wn[i]=t+rg.uniform(1.2,2.6)
+                    rr=6.2*math.sqrt(rg.random()); aa=rg.uniform(0,6.283); wt[i]=[rr*math.cos(aa),rr*math.sin(aa)]; wn[i]=t+rg.uniform(1.2,2.6)
                 if s=='windup':
                     j=tgt[i]
                     if j is None or out[j]: st[i]='idle'
@@ -41,6 +51,13 @@ def simulate(seed, vb=9.0, gap0=1e9, gdec=0, gmin=1e9, jump_p=.35, pd0=.55, minw
                     if j is None or out[j] or t>=stt[i]: st[i]='cool'; stt[i]=t+.5
                     else:
                         ux,uy=P[j][0]-x,P[j][1]-y; d=math.hypot(ux,uy)+1e-6; ax=ux/d*26; ay=uy/d*26
+                elif s=='chase':
+                    j=tgt[i]
+                    if j is None or out[j] or t>=stt[i]: st[i]='idle'
+                    else:
+                        ux,uy=P[j][0]-x,P[j][1]-y; d=math.hypot(ux,uy)+1e-6
+                        if d<3.2: st[i]='windup'; stt[i]=t+.35
+                        else: ax=ux/d*17-V[i][0]*.8; ay=uy/d*17-V[i][1]*.8
                 elif s=='cool':
                     ax=-V[i][0]*3; ay=-V[i][1]*3
                     if t>=stt[i]: st[i]='idle'
@@ -49,8 +66,8 @@ def simulate(seed, vb=9.0, gap0=1e9, gdec=0, gmin=1e9, jump_p=.35, pd0=.55, minw
                     if t>=dn[i]:
                         dn[i]=t+rg.uniform(.5,1.3)
                         if rg.random()<ag[i]:
-                            c=[(math.hypot(*P[j])+rg.uniform(0,2.5),j) for j in alive if j!=i and math.hypot(P[j][0]-x,P[j][1]-y)<9.5]
-                            if c: c.sort(reverse=True); tgt[i]=c[0][1]; st[i]='windup'; stt[i]=t+.4
+                            c=[(-math.hypot(P[j][0]-x,P[j][1]-y)+rg.uniform(0,2.5),j) for j in alive if j!=i and math.hypot(P[j][0]-x,P[j][1]-y)<14]
+                            if c: c.sort(reverse=True); tgt[i]=c[0][1]; st[i]='chase'; stt[i]=t+1.8
                 lim=Reff-1.8
                 if r>lim: ax+=-x/r*(r-lim)*7; ay+=-y/r*(r-lim)*7
                 if r>Reff-0.8 and st[i] in('windup','lunge'): st[i]='cool'; stt[i]=t+.4
@@ -108,8 +125,8 @@ def simulate(seed, vb=9.0, gap0=1e9, gdec=0, gmin=1e9, jump_p=.35, pd0=.55, minw
                         nx,ny=dx_/d,dy_/d; k=(V[a][0]-V[b_][0])*nx+(V[a][1]-V[b_][1])*ny
                         if k>0:
                             e=.95; V[a][0]-=e*k*nx; V[a][1]-=e*k*ny; V[b_][0]+=e*k*nx; V[b_][1]+=e*k*ny
-                            if st[a]=='lunge' and tgt[a]==b_: lastatk[b_]=(f,a); V[b_][0]+=push*nx; V[b_][1]+=push*ny; V[a][0]-=2*nx; V[a][1]-=2*ny; bumps.append((f,P[b_][0],P[b_][1],k))
-                            elif st[b_]=='lunge' and tgt[b_]==a: lastatk[a]=(f,b_); V[a][0]-=push*nx; V[a][1]-=push*ny; V[b_][0]+=2*nx; V[b_][1]+=2*ny; bumps.append((f,P[a][0],P[a][1],k))
+                            if st[a]=='lunge' and tgt[a]==b_: strike(f,t,a,b_,nx,ny,k)
+                            elif st[b_]=='lunge' and tgt[b_]==a: strike(f,t,b_,a,-nx,-ny,k)
                             elif k>3: bumps.append((f,(P[a][0]+P[b_][0])/2,(P[a][1]+P[b_][1])/2,k))
                         o=(2*RB-d)/2; P[a][0]-=nx*o; P[a][1]-=ny*o; P[b_][0]+=nx*o; P[b_][1]+=ny*o
             if win is None:
@@ -131,6 +148,7 @@ def simulate(seed, vb=9.0, gap0=1e9, gdec=0, gmin=1e9, jump_p=.35, pd0=.55, minw
             win=(alive[0],f); wf=f
             for b in boulders:
                 if b['dead'] is None: b['dead']='crumble'; crumbles.append((f,b['id'],b['px']*b['d']+b['dx']*b['s'],b['py']*b['d']+b['dy']*b['s']))
+        scared=[(t<inv[i]+.5 or hp[i]<=1) for i in range(N)]
         sqz=[1.0]*N
         for i in range(N):
             if out[i]: continue
@@ -143,7 +161,7 @@ def simulate(seed, vb=9.0, gap0=1e9, gdec=0, gmin=1e9, jump_p=.35, pd0=.55, minw
         if win is not None and f>=win[1]+95: break
         if win is None and f>=MAXF-40 and False: pass
     if win is None: return None
-    return dict(lastatk=lastatk,reff=reffh,hist=hist,bhist=bhist,hits=hits,exits=exits,jumps=jumps,bumps=bumps,spawns=spawns,lunges=lunges,crumbles=crumbles,win=win,boulders=[dict(b) for b in boulders],vb=vb,last=len(hist),seed=seed)
+    return dict(strikes=strikes,lastatk=lastatk,reff=reffh,hist=hist,bhist=bhist,hits=hits,exits=exits,jumps=jumps,bumps=bumps,spawns=spawns,lunges=lunges,crumbles=crumbles,win=win,boulders=[dict(b) for b in boulders],vb=vb,last=len(hist),seed=seed)
 if __name__=="__main__":
     import sys
     lo,hi=int(sys.argv[1]),int(sys.argv[2]); res=[]
